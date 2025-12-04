@@ -1,0 +1,408 @@
+{% extends "base.html" %}
+
+{% block title %}Payments - Quaid Academy{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Payments</h1>
+        <p class="page-subtitle">Record and manage student payments</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('addPayment')">
+        ➕ New Payment
+    </button>
+</div>
+
+<!-- Search & Filter -->
+<div class="search-filter-bar">
+    <div class="search-box">
+        <span class="icon">🔍</span>
+        <input type="text" class="form-control" id="searchInput" placeholder="Search by receipt no or student..."
+            oninput="searchPayments()">
+    </div>
+    <select class="form-control" style="width: 180px;" id="teacherFilter" onchange="searchPayments()">
+        <option value="">All Teachers</option>
+    </select>
+    <input type="date" class="form-control" style="width: 180px;" id="dateFilter" onchange="searchPayments()">
+</div>
+
+<!-- Payments Table -->
+<div class="card">
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Receipt No</th>
+                    <th>Student</th>
+                    <th>Subject</th>
+                    <th>Teacher</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="paymentsTable">
+                <tr>
+                    <td colspan="8" style="text-align: center; padding: 24px;">
+                        <div class="spinner" style="margin: 0 auto;"></div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Payment Modal -->
+<div class="modal-overlay" id="addPaymentModal">
+    <div class="modal" style="max-width: 650px;">
+        <div class="modal-header">
+            <h3 class="modal-title">Record Payment</h3>
+            <button class="modal-close" onclick="closeModal('addPayment')">&times;</button>
+        </div>
+        <form id="paymentForm" onsubmit="savePayment(event)">
+            <div class="modal-body">
+                <!-- Student Selection with Add New Option -->
+                <div class="form-group">
+                    <label class="form-label">Student * <button type="button" class="btn btn-sm btn-secondary"
+                            onclick="toggleNewStudent()" style="margin-left: 10px;">➕ Add New Student</button></label>
+                    <select class="form-control" id="paymentStudent" required>
+                        <option value="">Select Student</option>
+                    </select>
+                </div>
+
+                <!-- Inline New Student Form (hidden by default) -->
+                <div id="newStudentForm"
+                    style="display: none; padding: 16px; background: var(--bg-card-hover); border-radius: 8px; margin-bottom: 16px;">
+                    <h4 style="margin-bottom: 12px; color: var(--primary-light);">➕ New Student Details</h4>
+                    <div class="grid grid-2">
+                        <div class="form-group">
+                            <label class="form-label">Name *</label>
+                            <input type="text" class="form-control" id="newStudentName" placeholder="Student Name">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Contact *</label>
+                            <input type="text" class="form-control" id="newStudentContact" placeholder="0300-1234567">
+                        </div>
+                    </div>
+                    <div class="grid grid-2">
+                        <div class="form-group">
+                            <label class="form-label">Class *</label>
+                            <select class="form-control" id="newStudentClass">
+                                <option value="">Select Class</option>
+                                <option value="9th">9th</option>
+                                <option value="10th">10th</option>
+                                <option value="11th">11th</option>
+                                <option value="12th">12th</option>
+                                <option value="MDCAT">MDCAT</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Guardian Name</label>
+                            <input type="text" class="form-control" id="newStudentGuardian"
+                                placeholder="Parent/Guardian">
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-success btn-sm" onclick="addNewStudent()">✅ Save & Select
+                        Student</button>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Subject *</label>
+                    <select class="form-control" id="paymentSubject" required onchange="updatePaymentAmount()">
+                        <option value="">Select Subject</option>
+                    </select>
+                </div>
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Amount (PKR) *</label>
+                        <input type="number" class="form-control" id="paymentAmount" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Payment Method *</label>
+                        <select class="form-control" id="paymentMethod" required>
+                            <option value="">Select Method</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="JazzCash">JazzCash</option>
+                            <option value="EasyPaisa">EasyPaisa</option>
+                            <option value="Cheque">Cheque</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Class Timing</label>
+                        <input type="text" class="form-control" id="paymentTiming">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Received By *</label>
+                        <input type="text" class="form-control" id="paymentReceivedBy" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Remarks</label>
+                    <textarea class="form-control" id="paymentRemarks" rows="2"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addPayment')">Cancel</button>
+                <button type="submit" class="btn btn-success">💳 Record Payment</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let payments = [];
+    let students = [];
+    let subjects = [];
+    let teachers = [];
+    let isNewStudent = false;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await Promise.all([loadStudents(), loadSubjects(), loadTeachers()]);
+        await loadPayments();
+    });
+
+    async function loadStudents() {
+        const response = await fetch('/api/students/');
+        students = await response.json();
+        updateStudentDropdown();
+    }
+
+    function updateStudentDropdown() {
+        const select = document.getElementById('paymentStudent');
+        select.innerHTML = '<option value="">Select Student</option>' +
+            students.map(s => `<option value="${s.id}">${s.name} (${s.class_name}) - ${s.contact}</option>`).join('');
+    }
+
+    async function loadSubjects() {
+        const response = await fetch('/api/subjects/');
+        subjects = await response.json();
+
+        const select = document.getElementById('paymentSubject');
+        select.innerHTML = '<option value="">Select Subject</option>' +
+            subjects.map(s => `<option value="${s.id}" data-fees="${s.fees}" data-timing="${s.class_timing || ''}">${s.name} - ${s.class_name} (PKR ${formatNumber(s.fees)})</option>`).join('');
+    }
+
+    async function loadTeachers() {
+        const response = await fetch('/api/teachers/');
+        teachers = await response.json();
+
+        const select = document.getElementById('teacherFilter');
+        select.innerHTML = '<option value="">All Teachers</option>' +
+            teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+    }
+
+    async function loadPayments() {
+        try {
+            const response = await fetch('/api/payments/');
+            payments = await response.json();
+            renderPayments(payments);
+        } catch (error) {
+            console.error('Error loading payments:', error);
+            showToast('Failed to load payments', 'error');
+        }
+    }
+
+    function renderPayments(data) {
+        const tbody = document.getElementById('paymentsTable');
+
+        if (data.length === 0) {
+            tbody.innerHTML = `
+            <tr>
+                <td colspan="8">
+                    <div class="empty-state">
+                        <div class="icon">💳</div>
+                        <h3>No Payments Found</h3>
+                        <p>Record your first payment</p>
+                        <button class="btn btn-primary" onclick="openModal('addPayment')">New Payment</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+            return;
+        }
+
+        tbody.innerHTML = data.map(p => `
+        <tr>
+            <td><a href="/receipts/${p.receipt_no}" class="badge badge-primary">${p.receipt_no}</a></td>
+            <td>
+                <div>
+                    <strong>${p.student_name}</strong>
+                    <br><small style="color: var(--text-muted);">${p.student_contact}</small>
+                </div>
+            </td>
+            <td>
+                <span class="badge badge-secondary" style="background: var(--bg-card-hover);">${p.subject_name}</span>
+                <br><small>${p.class_name}</small>
+            </td>
+            <td>${p.teacher_name}</td>
+            <td><strong style="color: var(--secondary);">PKR ${formatNumber(p.amount)}</strong></td>
+            <td>${p.payment_method}</td>
+            <td>${formatDate(p.payment_date)}</td>
+            <td>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <a href="/receipts/${p.receipt_no}" class="btn btn-sm btn-secondary" target="_blank" title="View Receipt">🧾</a>
+                    <a href="/api/payments/${p.id}/pdf" class="btn btn-sm btn-primary" target="_blank" title="Download PDF">📄</a>
+                    <button class="btn btn-sm btn-success" onclick="sendSMS('${p.student_contact}', '${p.student_name}', '${p.receipt_no}', ${p.amount})" title="Send SMS">📱</button>
+                </div>
+            </td>
+        </tr>
+    `).join('');
+    }
+
+    function searchPayments() {
+        const search = document.getElementById('searchInput').value.toLowerCase();
+        const teacherId = document.getElementById('teacherFilter').value;
+        const date = document.getElementById('dateFilter').value;
+
+        let filtered = payments;
+
+        if (search) {
+            filtered = filtered.filter(p =>
+                p.receipt_no.toLowerCase().includes(search) ||
+                p.student_name.toLowerCase().includes(search)
+            );
+        }
+
+        if (teacherId) {
+            filtered = filtered.filter(p => {
+                const subject = subjects.find(s => s.id === p.subject_id);
+                return subject && subject.teacher_id === parseInt(teacherId);
+            });
+        }
+
+        if (date) {
+            filtered = filtered.filter(p => p.payment_date.startsWith(date));
+        }
+
+        renderPayments(filtered);
+    }
+
+    function updatePaymentAmount() {
+        const select = document.getElementById('paymentSubject');
+        const option = select.options[select.selectedIndex];
+
+        if (option.dataset.fees) {
+            document.getElementById('paymentAmount').value = option.dataset.fees;
+        }
+        if (option.dataset.timing) {
+            document.getElementById('paymentTiming').value = option.dataset.timing;
+        }
+    }
+
+    function toggleNewStudent() {
+        const form = document.getElementById('newStudentForm');
+        const select = document.getElementById('paymentStudent');
+
+        if (form.style.display === 'none') {
+            form.style.display = 'block';
+            select.required = false;
+            isNewStudent = true;
+        } else {
+            form.style.display = 'none';
+            select.required = true;
+            isNewStudent = false;
+        }
+    }
+
+    async function addNewStudent() {
+        const name = document.getElementById('newStudentName').value;
+        const contact = document.getElementById('newStudentContact').value;
+        const className = document.getElementById('newStudentClass').value;
+        const guardian = document.getElementById('newStudentGuardian').value;
+
+        if (!name || !contact || !className) {
+            showToast('Please fill in Name, Contact, and Class', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/students/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name,
+                    contact,
+                    class_name: className,
+                    guardian_name: guardian || null
+                })
+            });
+
+            if (!response.ok) throw new Error('Failed to add student');
+
+            const newStudent = await response.json();
+            students.push(newStudent);
+            updateStudentDropdown();
+
+            // Select the new student
+            document.getElementById('paymentStudent').value = newStudent.id;
+            document.getElementById('newStudentForm').style.display = 'none';
+            document.getElementById('paymentStudent').required = true;
+            isNewStudent = false;
+
+            showToast(`Student "${name}" added successfully!`, 'success');
+        } catch (error) {
+            showToast('Failed to add student', 'error');
+        }
+    }
+
+    function openModal(type) {
+        document.getElementById(`${type}Modal`).classList.add('active');
+    }
+
+    function closeModal(type) {
+        document.getElementById(`${type}Modal`).classList.remove('active');
+        document.getElementById('paymentForm').reset();
+        document.getElementById('newStudentForm').style.display = 'none';
+        isNewStudent = false;
+    }
+
+    async function savePayment(event) {
+        event.preventDefault();
+
+        const data = {
+            student_id: parseInt(document.getElementById('paymentStudent').value),
+            subject_id: parseInt(document.getElementById('paymentSubject').value),
+            amount: parseInt(document.getElementById('paymentAmount').value),
+            payment_method: document.getElementById('paymentMethod').value,
+            class_timing: document.getElementById('paymentTiming').value || null,
+            received_by: document.getElementById('paymentReceivedBy').value,
+            remarks: document.getElementById('paymentRemarks').value || null
+        };
+
+        try {
+            const response = await fetch('/api/payments/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) throw new Error('Failed to save');
+
+            const payment = await response.json();
+            showToast('Payment recorded! Receipt: ' + payment.receipt_no, 'success');
+            closeModal('addPayment');
+
+            // Open receipt in new tab
+            window.open(`/receipts/${payment.receipt_no}`, '_blank');
+
+            loadPayments();
+        } catch (error) {
+            console.error('Error saving payment:', error);
+            showToast('Failed to record payment', 'error');
+        }
+    }
+
+    function sendSMS(contact, name, receiptNo, amount) {
+        const message = `Quaid Academy: Dear ${name}, your payment of PKR ${formatNumber(amount)} has been received. Receipt No: ${receiptNo}. Thank you!`;
+        const smsUrl = `sms:${contact}?body=${encodeURIComponent(message)}`;
+        window.open(smsUrl);
+        showToast('Opening SMS app...', 'success');
+    }
+</script>
+{% endblock %}

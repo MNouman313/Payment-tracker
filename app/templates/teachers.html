@@ -1,0 +1,408 @@
+{% extends "base.html" %}
+
+{% block title %}Teachers - Quaid Academy{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Teachers</h1>
+        <p class="page-subtitle">Manage teachers and their payment summaries</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('addTeacher')">
+        ➕ Add Teacher
+    </button>
+</div>
+
+<!-- Search -->
+<div class="search-filter-bar">
+    <div class="search-box">
+        <span class="icon">🔍</span>
+        <input type="text" class="form-control" id="searchInput" placeholder="Search teachers..."
+            oninput="searchTeachers()">
+    </div>
+</div>
+
+<!-- Teachers Table -->
+<div class="card">
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Teacher</th>
+                    <th>Contact</th>
+                    <th>Specialization</th>
+                    <th>Collected</th>
+                    <th>Withdrawn</th>
+                    <th>Net Balance</th>
+                    <th>Students</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="teachersTable">
+                <tr>
+                    <td colspan="8" style="text-align: center; padding: 24px;">
+                        <div class="spinner" style="margin: 0 auto;"></div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Teacher Modal -->
+<div class="modal-overlay" id="addTeacherModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">Add Teacher</h3>
+            <button class="modal-close" onclick="closeModal('addTeacher')">&times;</button>
+        </div>
+        <form id="teacherForm" onsubmit="saveTeacher(event)">
+            <div class="modal-body">
+                <input type="hidden" id="teacherId">
+                <div class="form-group">
+                    <label class="form-label">Teacher Name *</label>
+                    <input type="text" class="form-control" id="teacherName" required>
+                </div>
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Contact Number *</label>
+                        <input type="text" class="form-control" id="teacherContact" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control" id="teacherEmail">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Specialization</label>
+                    <input type="text" class="form-control" id="teacherSpecialization"
+                        placeholder="e.g., Physics, Mathematics">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addTeacher')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Teacher</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Upload Photo Modal -->
+<div class="modal-overlay" id="uploadPhotoModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title">Upload Photo</h3>
+            <button class="modal-close" onclick="closeModal('uploadPhoto')">&times;</button>
+        </div>
+        <form id="photoForm" onsubmit="uploadPhoto(event)">
+            <div class="modal-body">
+                <input type="hidden" id="photoTeacherId">
+                <div class="form-group" style="text-align: center;">
+                    <img id="photoPreview" src="" alt=""
+                        style="max-width: 200px; max-height: 200px; margin-bottom: 16px; display: none; border-radius: 12px;">
+                    <input type="file" class="form-control" id="photoFile" accept="image/*" required
+                        onchange="previewPhoto(event)">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('uploadPhoto')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Upload Photo</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Withdrawal Modal -->
+<div class="modal-overlay" id="withdrawalModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title">💰 Record Withdrawal</h3>
+            <button class="modal-close" onclick="closeModal('withdrawal')">&times;</button>
+        </div>
+        <form id="withdrawalForm" onsubmit="saveWithdrawal(event)">
+            <div class="modal-body">
+                <input type="hidden" id="withdrawalTeacherId">
+                <div style="padding: 12px; background: var(--bg-card-hover); border-radius: 8px; margin-bottom: 16px;">
+                    <div style="font-weight: 600;" id="withdrawalTeacherName">-</div>
+                    <div style="display: flex; justify-content: space-between; margin-top: 8px;">
+                        <span>Available Balance:</span>
+                        <strong style="color: var(--secondary);" id="withdrawalBalance">PKR 0</strong>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Amount (PKR) *</label>
+                    <input type="number" class="form-control" id="withdrawalAmount" required min="1">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Reason *</label>
+                    <input type="text" class="form-control" id="withdrawalReason" required
+                        placeholder="e.g., Monthly salary, Advance">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Recorded By *</label>
+                    <input type="text" class="form-control" id="withdrawalRecordedBy" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('withdrawal')">Cancel</button>
+                <button type="submit" class="btn btn-danger">💸 Record Withdrawal</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let teachers = [];
+    let paymentSummary = {};
+
+    document.addEventListener('DOMContentLoaded', loadTeachers);
+
+    async function loadTeachers() {
+        try {
+            const [teachersRes, summaryRes] = await Promise.all([
+                fetch('/api/teachers/'),
+                fetch('/api/withdrawals/teacher-summary')
+            ]);
+
+            teachers = await teachersRes.json();
+            const summaries = await summaryRes.json();
+
+            // Create lookup
+            summaries.forEach(s => {
+                paymentSummary[s.teacher_id] = s;
+            });
+
+            renderTeachers(teachers);
+        } catch (error) {
+            console.error('Error loading teachers:', error);
+            showToast('Failed to load teachers', 'error');
+        }
+    }
+
+    function renderTeachers(data) {
+        const tbody = document.getElementById('teachersTable');
+
+        if (data.length === 0) {
+            tbody.innerHTML = `
+            <tr>
+                <td colspan="8">
+                    <div class="empty-state">
+                        <div class="icon">👨‍🏫</div>
+                        <h3>No Teachers Found</h3>
+                        <p>Start by adding your first teacher</p>
+                        <button class="btn btn-primary" onclick="openModal('addTeacher')">Add Teacher</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+            return;
+        }
+
+        tbody.innerHTML = data.map(t => {
+            const summary = paymentSummary[t.id] || { total_collected: 0, total_withdrawn: 0, net_balance: 0, total_students: 0 };
+            return `
+            <tr>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        ${t.photo_path
+                    ? `<img src="${t.photo_path}" class="avatar" alt="${t.name}">`
+                    : `<div class="avatar-placeholder">${t.name.charAt(0)}</div>`
+                }
+                        <div>
+                            <strong>${t.name}</strong>
+                            ${!t.photo_path ? `<br><a href="#" onclick="openPhotoModal(${t.id}); return false;" style="font-size: 0.8rem; color: var(--primary-light);">📷 Add Photo</a>` : ''}
+                        </div>
+                    </div>
+                </td>
+                <td>${t.contact}</td>
+                <td>${t.specialization || '-'}</td>
+                <td><strong style="color: var(--secondary);">PKR ${formatNumber(summary.total_collected)}</strong></td>
+                <td><strong style="color: var(--danger);">PKR ${formatNumber(summary.total_withdrawn)}</strong></td>
+                <td><strong style="color: var(--primary-light);">PKR ${formatNumber(summary.net_balance)}</strong></td>
+                <td><span class="badge badge-primary">${summary.total_students}</span></td>
+                <td>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <button class="btn btn-sm btn-success" onclick="openWithdrawalModal(${t.id}, '${t.name}', ${summary.net_balance})" title="Withdraw Money">💰</button>
+                        <button class="btn btn-sm btn-secondary" onclick="openPhotoModal(${t.id})" title="Upload Photo">📷</button>
+                        <button class="btn btn-sm btn-secondary" onclick="editTeacher(${t.id})" title="Edit">✏️</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteTeacher(${t.id})" title="Delete">🗑️</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+        }).join('');
+    }
+
+    function searchTeachers() {
+        const search = document.getElementById('searchInput').value.toLowerCase();
+        const filtered = teachers.filter(t =>
+            t.name.toLowerCase().includes(search) ||
+            (t.specialization && t.specialization.toLowerCase().includes(search))
+        );
+        renderTeachers(filtered);
+    }
+
+    function openModal(type) {
+        document.getElementById(`${type}Modal`).classList.add('active');
+    }
+
+    function closeModal(type) {
+        document.getElementById(`${type}Modal`).classList.remove('active');
+        if (type === 'addTeacher') {
+            document.getElementById('teacherForm').reset();
+            document.getElementById('teacherId').value = '';
+            document.getElementById('modalTitle').textContent = 'Add Teacher';
+        } else if (type === 'uploadPhoto') {
+            document.getElementById('photoForm').reset();
+            document.getElementById('photoPreview').style.display = 'none';
+        } else if (type === 'withdrawal') {
+            document.getElementById('withdrawalForm').reset();
+        }
+    }
+
+    function editTeacher(id) {
+        const teacher = teachers.find(t => t.id === id);
+        if (!teacher) return;
+
+        document.getElementById('modalTitle').textContent = 'Edit Teacher';
+        document.getElementById('teacherId').value = teacher.id;
+        document.getElementById('teacherName').value = teacher.name;
+        document.getElementById('teacherContact').value = teacher.contact;
+        document.getElementById('teacherEmail').value = teacher.email || '';
+        document.getElementById('teacherSpecialization').value = teacher.specialization || '';
+
+        openModal('addTeacher');
+    }
+
+    async function saveTeacher(event) {
+        event.preventDefault();
+
+        const id = document.getElementById('teacherId').value;
+        const data = {
+            name: document.getElementById('teacherName').value,
+            contact: document.getElementById('teacherContact').value,
+            email: document.getElementById('teacherEmail').value || null,
+            specialization: document.getElementById('teacherSpecialization').value || null
+        };
+
+        try {
+            const url = id ? `/api/teachers/${id}` : '/api/teachers/';
+            const method = id ? 'PUT' : 'POST';
+
+            const response = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) throw new Error('Failed to save');
+
+            showToast(id ? 'Teacher updated successfully' : 'Teacher added successfully', 'success');
+            closeModal('addTeacher');
+            loadTeachers();
+        } catch (error) {
+            console.error('Error saving teacher:', error);
+            showToast('Failed to save teacher', 'error');
+        }
+    }
+
+    function openPhotoModal(id) {
+        document.getElementById('photoTeacherId').value = id;
+        openModal('uploadPhoto');
+    }
+
+    function previewPhoto(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                const preview = document.getElementById('photoPreview');
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    async function uploadPhoto(event) {
+        event.preventDefault();
+
+        const id = document.getElementById('photoTeacherId').value;
+        const fileInput = document.getElementById('photoFile');
+        const file = fileInput.files[0];
+
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch(`/api/teachers/${id}/photo`, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) throw new Error('Failed to upload');
+
+            showToast('Photo uploaded successfully', 'success');
+            closeModal('uploadPhoto');
+            loadTeachers();
+        } catch (error) {
+            console.error('Error uploading photo:', error);
+            showToast('Failed to upload photo', 'error');
+        }
+    }
+
+    async function deleteTeacher(id) {
+        if (!confirm('Are you sure you want to delete this teacher?')) return;
+
+        try {
+            const response = await fetch(`/api/teachers/${id}`, { method: 'DELETE' });
+            if (!response.ok) throw new Error('Failed to delete');
+
+            showToast('Teacher deleted successfully', 'success');
+            loadTeachers();
+        } catch (error) {
+            console.error('Error deleting teacher:', error);
+            showToast('Failed to delete teacher', 'error');
+        }
+    }
+
+    function openWithdrawalModal(teacherId, teacherName, balance) {
+        document.getElementById('withdrawalTeacherId').value = teacherId;
+        document.getElementById('withdrawalTeacherName').textContent = teacherName;
+        document.getElementById('withdrawalBalance').textContent = 'PKR ' + formatNumber(balance);
+        openModal('withdrawal');
+    }
+
+    async function saveWithdrawal(event) {
+        event.preventDefault();
+
+        const data = {
+            teacher_id: parseInt(document.getElementById('withdrawalTeacherId').value),
+            amount: parseInt(document.getElementById('withdrawalAmount').value),
+            reason: document.getElementById('withdrawalReason').value,
+            recorded_by: document.getElementById('withdrawalRecordedBy').value
+        };
+
+        try {
+            const response = await fetch('/api/withdrawals/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) throw new Error('Failed to save');
+
+            showToast('Withdrawal recorded successfully', 'success');
+            closeModal('withdrawal');
+            loadTeachers();
+        } catch (error) {
+            console.error('Error saving withdrawal:', error);
+            showToast('Failed to record withdrawal', 'error');
+        }
+    }
+</script>
+{% endblock %}

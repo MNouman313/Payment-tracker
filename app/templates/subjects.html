@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+
+{% block title %}Subjects - Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Subjects</h1>
+        <p class="page-subtitle">Manage subjects, classes, and fee structure</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('addSubject')">
+        ➕ Add Subject
+    </button>
+</div>
+
+<!-- Subjects Table -->
+<div class="card">
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Subject</th>
+                    <th>Class</th>
+                    <th>Teacher</th>
+                    <th>Fees (PKR)</th>
+                    <th>Class Timing</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="subjectsTable">
+                <tr>
+                    <td colspan="6" style="text-align: center; padding: 24px;">
+                        <div class="spinner" style="margin: 0 auto;"></div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Subject Modal -->
+<div class="modal-overlay" id="addSubjectModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">Add Subject</h3>
+            <button class="modal-close" onclick="closeModal('addSubject')">&times;</button>
+        </div>
+        <form id="subjectForm" onsubmit="saveSubject(event)">
+            <div class="modal-body">
+                <input type="hidden" id="subjectId">
+                <div class="form-group">
+                    <label class="form-label">Subject Name *</label>
+                    <select class="form-control" id="subjectName" required>
+                        <option value="">Select Subject</option>
+                        <option value="Physics">Physics</option>
+                        <option value="Chemistry">Chemistry</option>
+                        <option value="Biology">Biology</option>
+                        <option value="Mathematics">Mathematics</option>
+                        <option value="English">English</option>
+                        <option value="Computer Science">Computer Science</option>
+                    </select>
+                </div>
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Class *</label>
+                        <select class="form-control" id="subjectClass" required onchange="updateFees()">
+                            <option value="">Select Class</option>
+                            <option value="9th">9th Class</option>
+                            <option value="10th">10th Class</option>
+                            <option value="11th">11th Class</option>
+                            <option value="12th">12th Class</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Fees (PKR) *</label>
+                        <input type="number" class="form-control" id="subjectFees" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Teacher *</label>
+                    <select class="form-control" id="subjectTeacher" required>
+                        <option value="">Select Teacher</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Class Timing</label>
+                    <input type="text" class="form-control" id="classTiming"
+                        placeholder="e.g., Mon-Wed 4:00 PM - 5:30 PM">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addSubject')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Subject</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let subjects = [];
+    let teachers = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await loadTeachers();
+        await loadSubjects();
+    });
+
+    async function loadTeachers() {
+        try {
+            const response = await fetch('/api/teachers/');
+            teachers = await response.json();
+
+            const select = document.getElementById('subjectTeacher');
+            select.innerHTML = '<option value="">Select Teacher</option>' +
+                teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+        } catch (error) {
+            console.error('Error loading teachers:', error);
+        }
+    }
+
+    async function loadSubjects() {
+        try {
+            const response = await fetch('/api/subjects/');
+            subjects = await response.json();
+            renderSubjects(subjects);
+        } catch (error) {
+            console.error('Error loading subjects:', error);
+            showToast('Failed to load subjects', 'error');
+        }
+    }
+
+    function renderSubjects(data) {
+        const tbody = document.getElementById('subjectsTable');
+
+        if (data.length === 0) {
+            tbody.innerHTML = `
+            <tr>
+                <td colspan="6">
+                    <div class="empty-state">
+                        <div class="icon">📖</div>
+                        <h3>No Subjects Found</h3>
+                        <p>Start by adding your first subject</p>
+                        <button class="btn btn-primary" onclick="openModal('addSubject')">Add Subject</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+            return;
+        }
+
+        tbody.innerHTML = data.map(s => {
+            const teacher = teachers.find(t => t.id === s.teacher_id);
+            return `
+            <tr>
+                <td><strong>${s.name}</strong></td>
+                <td><span class="badge badge-primary">${s.class_name}</span></td>
+                <td>${teacher ? teacher.name : '-'}</td>
+                <td><strong>PKR ${formatNumber(s.fees)}</strong></td>
+                <td>${s.class_timing || '-'}</td>
+                <td>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn btn-sm btn-secondary" onclick="editSubject(${s.id})">✏️</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteSubject(${s.id})">🗑️</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+        }).join('');
+    }
+
+    function updateFees() {
+        const classSelect = document.getElementById('subjectClass');
+        const feesInput = document.getElementById('subjectFees');
+
+        if (classSelect.value === '11th' || classSelect.value === '12th') {
+            feesInput.value = 15000;
+        } else if (classSelect.value) {
+            feesInput.value = 10000;
+        }
+    }
+
+    function openModal(type) {
+        document.getElementById(`${type}Modal`).classList.add('active');
+    }
+
+    function closeModal(type) {
+        document.getElementById(`${type}Modal`).classList.remove('active');
+        document.getElementById('subjectForm').reset();
+        document.getElementById('subjectId').value = '';
+        document.getElementById('modalTitle').textContent = 'Add Subject';
+    }
+
+    function editSubject(id) {
+        const subject = subjects.find(s => s.id === id);
+        if (!subject) return;
+
+        document.getElementById('modalTitle').textContent = 'Edit Subject';
+        document.getElementById('subjectId').value = subject.id;
+        document.getElementById('subjectName').value = subject.name;
+        document.getElementById('subjectClass').value = subject.class_name;
+        document.getElementById('subjectTeacher').value = subject.teacher_id;
+        document.getElementById('subjectFees').value = subject.fees;
+        document.getElementById('classTiming').value = subject.class_timing || '';
+
+        openModal('addSubject');
+    }
+
+    async function saveSubject(event) {
+        event.preventDefault();
+
+        const id = document.getElementById('subjectId').value;
+        const data = {
+            name: document.getElementById('subjectName').value,
+            class_name: document.getElementById('subjectClass').value,
+            teacher_id: parseInt(document.getElementById('subjectTeacher').value),
+            fees: parseInt(document.getElementById('subjectFees').value),
+            class_timing: document.getElementById('classTiming').value || null
+        };
+
+        try {
+            const url = id ? `/api/subjects/${id}` : '/api/subjects/';
+            const method = id ? 'PUT' : 'POST';
+
+            const response = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) throw new Error('Failed to save');
+
+            showToast(id ? 'Subject updated successfully' : 'Subject added successfully', 'success');
+            closeModal('addSubject');
+            loadSubjects();
+        } catch (error) {
+            console.error('Error saving subject:', error);
+            showToast('Failed to save subject', 'error');
+        }
+    }
+
+    async function deleteSubject(id) {
+        if (!confirm('Are you sure you want to delete this subject?')) return;
+
+        try {
+            const response = await fetch(`/api/subjects/${id}`, { method: 'DELETE' });
+            if (!response.ok) throw new Error('Failed to delete');
+
+            showToast('Subject deleted successfully', 'success');
+            loadSubjects();
+        } catch (error) {
+            console.error('Error deleting subject:', error);
+            showToast('Failed to delete subject', 'error');
+        }
+    }
+</script>
+{% endblock %}

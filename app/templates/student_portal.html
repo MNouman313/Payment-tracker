@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}My Records - Quaid Academy{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Student Portal</h1>
+        <p class="page-subtitle">View your payment records</p>
+    </div>
+</div>
+
+<!-- Lookup Form -->
+<div class="card" style="max-width: 500px; margin-bottom: 24px;">
+    <div class="card-header">
+        <h2 class="card-title">🎓 Find Your Records</h2>
+    </div>
+    <form id="lookupForm" onsubmit="lookupStudent(event)" style="padding: 24px;">
+        <div class="form-group">
+            <label class="form-label">Your Name *</label>
+            <input type="text" class="form-control" id="studentName" required placeholder="Enter your name">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Contact Number *</label>
+            <input type="text" class="form-control" id="studentContact" required placeholder="e.g., 0300-1234567">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">🔍 Find My Records</button>
+    </form>
+</div>
+
+<!-- Results -->
+<div id="results" style="display: none;">
+    <div class="card" style="margin-bottom: 24px;">
+        <div class="card-header">
+            <h2 class="card-title">👤 Your Information</h2>
+        </div>
+        <div style="padding: 24px;">
+            <div class="grid grid-2" style="gap: 16px;">
+                <div>
+                    <div style="color: var(--text-muted); font-size: 0.85rem;">Name</div>
+                    <div id="resultName" style="font-size: 1.1rem; font-weight: 600;">-</div>
+                </div>
+                <div>
+                    <div style="color: var(--text-muted); font-size: 0.85rem;">Class</div>
+                    <div id="resultClass" style="font-size: 1.1rem; font-weight: 600;">-</div>
+                </div>
+                <div>
+                    <div style="color: var(--text-muted); font-size: 0.85rem;">Contact</div>
+                    <div id="resultContact" style="font-size: 1.1rem;">-</div>
+                </div>
+                <div>
+                    <div style="color: var(--text-muted); font-size: 0.85rem;">Guardian</div>
+                    <div id="resultGuardian" style="font-size: 1.1rem;">-</div>
+                </div>
+            </div>
+            <div
+                style="margin-top: 20px; padding: 16px; background: linear-gradient(135deg, var(--secondary) 0%, var(--primary) 100%); border-radius: 12px; text-align: center;">
+                <div style="font-size: 0.9rem; margin-bottom: 4px;">Total Paid</div>
+                <div id="resultTotal" style="font-size: 2rem; font-weight: 700;">PKR 0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">💳 Payment History</h2>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Receipt No</th>
+                        <th>Subject</th>
+                        <th>Amount</th>
+                        <th>Date</th>
+                        <th>Receipt</th>
+                    </tr>
+                </thead>
+                <tbody id="paymentsTable">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Not Found Message -->
+<div id="notFound" style="display: none;">
+    <div class="card" style="text-align: center; padding: 48px;">
+        <div style="font-size: 4rem;">🔍</div>
+        <h2 style="margin: 16px 0;">No Records Found</h2>
+        <p style="color: var(--text-muted);">We couldn't find any student with the provided details. Please check your
+            name and contact number.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function lookupStudent(event) {
+        event.preventDefault();
+
+        const name = document.getElementById('studentName').value;
+        const contact = document.getElementById('studentContact').value;
+
+        try {
+            const response = await fetch(`/api/dashboard/student-lookup?name=${encodeURIComponent(name)}&contact=${encodeURIComponent(contact)}`);
+
+            if (!response.ok) {
+                document.getElementById('results').style.display = 'none';
+                document.getElementById('notFound').style.display = 'block';
+                return;
+            }
+
+            const data = await response.json();
+
+            document.getElementById('notFound').style.display = 'none';
+            document.getElementById('results').style.display = 'block';
+
+            // Fill student info
+            document.getElementById('resultName').textContent = data.student.name;
+            document.getElementById('resultClass').textContent = data.student.class;
+            document.getElementById('resultContact').textContent = data.student.contact;
+            document.getElementById('resultGuardian').textContent = data.student.guardian || 'N/A';
+            document.getElementById('resultTotal').textContent = 'PKR ' + formatNumber(data.total_paid);
+
+            // Fill payments table
+            const tbody = document.getElementById('paymentsTable');
+            if (data.payments.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No payments found</td></tr>';
+            } else {
+                tbody.innerHTML = data.payments.map(p => `
+                <tr>
+                    <td><span class="badge badge-primary">${p.receipt_no}</span></td>
+                    <td>${p.subject_name} (${p.class_name})</td>
+                    <td><strong>PKR ${formatNumber(p.amount)}</strong></td>
+                    <td>${formatDate(p.payment_date)}</td>
+                    <td>
+                        <a href="/receipts/${p.receipt_no}" class="btn btn-sm btn-primary" target="_blank">🧾 View</a>
+                    </td>
+                </tr>
+            `).join('');
+            }
+
+        } catch (error) {
+            console.error('Error:', error);
+            showToast('Failed to lookup records', 'error');
+        }
+    }
+</script>
+{% endblock %}

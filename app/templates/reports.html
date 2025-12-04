@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Reports</h1>
+        <p class="page-subtitle">Payment collection and analytics</p>
+    </div>
+</div>
+
+<!-- Teacher Payment Summary -->
+<div class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+        <h2 class="card-title">Teacher Payment Summary</h2>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Teacher</th>
+                    <th>Total Collected</th>
+                    <th>Total Pending</th>
+                    <th>Students</th>
+                    <th>Collection Rate</th>
+                </tr>
+            </thead>
+            <tbody id="teacherSummary">
+                <tr>
+                    <td colspan="5" style="text-align: center; padding: 24px;">
+                        <div class="spinner" style="margin: 0 auto;"></div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Class Summary -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Class-wise Summary</h2>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Class</th>
+                    <th>Students</th>
+                    <th>Subjects</th>
+                    <th>Expected</th>
+                    <th>Collected</th>
+                    <th>Pending</th>
+                    <th>Collection Rate</th>
+                </tr>
+            </thead>
+            <tbody id="classSummary">
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 24px;">
+                        <div class="spinner" style="margin: 0 auto;"></div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', loadReports);
+
+    async function loadReports() {
+        try {
+            // Teacher summary
+            const teacherRes = await fetch('/api/teachers/payment-summary');
+            const teachers = await teacherRes.json();
+
+            document.getElementById('teacherSummary').innerHTML = teachers.length > 0
+                ? teachers.map(t => {
+                    const total = t.total_collected + t.total_pending;
+                    const rate = total > 0 ? Math.round((t.total_collected / total) * 100) : 0;
+                    return `
+                    <tr>
+                        <td><strong>${t.teacher_name}</strong></td>
+                        <td><span style="color: var(--secondary);">PKR ${formatNumber(t.total_collected)}</span></td>
+                        <td><span style="color: var(--danger);">PKR ${formatNumber(t.total_pending)}</span></td>
+                        <td><span class="badge badge-primary">${t.total_students}</span></td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <div style="flex: 1; height: 8px; background: var(--bg-card-hover); border-radius: 4px; overflow: hidden;">
+                                    <div style="width: ${rate}%; height: 100%; background: linear-gradient(90deg, var(--secondary), var(--primary));"></div>
+                                </div>
+                                <span style="min-width: 40px;">${rate}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                }).join('')
+                : '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No data available</td></tr>';
+
+            // Class summary
+            const classRes = await fetch('/api/dashboard/class-summary');
+            const classes = await classRes.json();
+
+            document.getElementById('classSummary').innerHTML = classes.map(c => {
+                const rate = c.expected_amount > 0 ? Math.round((c.collected_amount / c.expected_amount) * 100) : 0;
+                return `
+                <tr>
+                    <td><span class="badge badge-primary">${c.class_name}</span></td>
+                    <td>${c.student_count}</td>
+                    <td>${c.subject_count}</td>
+                    <td>PKR ${formatNumber(c.expected_amount)}</td>
+                    <td><span style="color: var(--secondary);">PKR ${formatNumber(c.collected_amount)}</span></td>
+                    <td><span style="color: var(--danger);">PKR ${formatNumber(c.pending_amount)}</span></td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="flex: 1; height: 8px; background: var(--bg-card-hover); border-radius: 4px; overflow: hidden;">
+                                <div style="width: ${rate}%; height: 100%; background: linear-gradient(90deg, var(--secondary), var(--primary));"></div>
+                            </div>
+                            <span style="min-width: 40px;">${rate}%</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+            }).join('');
+
+        } catch (error) {
+            console.error('Error loading reports:', error);
+            showToast('Failed to load reports', 'error');
+        }
+    }
+</script>
+{% endblock %}

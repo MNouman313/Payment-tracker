@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Quaid Academy - Payment Tracker{% endblock %}</title>
+    <meta name="description" content="Quaid Academy, Peshawar - Payment Tracking System">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+
+    {% block head %}{% endblock %}
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <img src="/static/logo.jpeg" alt="Quaid Academy" class="logo-image">
+                <h1>Quaid Academy</h1>
+                <span class="logo-subtitle">Peshawar</span>
+            </div>
+
+            <nav>
+                <div class="nav-section">
+                    <div class="nav-section-title">Overview</div>
+                    <a href="/" class="nav-link {% if request.url.path == '/' %}active{% endif %}">
+                        <span class="icon">📊</span>
+                        Dashboard
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <div class="nav-section-title">Management</div>
+                    <a href="/students" class="nav-link {% if request.url.path == '/students' %}active{% endif %}">
+                        <span class="icon">👨‍🎓</span>
+                        Students
+                    </a>
+                    <a href="/teachers" class="nav-link {% if request.url.path == '/teachers' %}active{% endif %}">
+                        <span class="icon">👨‍🏫</span>
+                        Teachers
+                    </a>
+                    <a href="/subjects" class="nav-link {% if request.url.path == '/subjects' %}active{% endif %}">
+                        <span class="icon">📖</span>
+                        Subjects
+                    </a>
+                    <a href="/sessions" class="nav-link {% if request.url.path == '/sessions' %}active{% endif %}">
+                        <span class="icon">📅</span>
+                        Sessions
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <div class="nav-section-title">Payments</div>
+                    <a href="/payments" class="nav-link {% if request.url.path == '/payments' %}active{% endif %}">
+                        <span class="icon">💳</span>
+                        Payments
+                    </a>
+                    <a href="/employees" class="nav-link {% if request.url.path == '/employees' %}active{% endif %}">
+                        <span class="icon">👥</span>
+                        Employees
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <div class="nav-section-title">Analytics</div>
+                    <a href="/reports" class="nav-link {% if request.url.path == '/reports' %}active{% endif %}">
+                        <span class="icon">📈</span>
+                        Reports
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <div class="nav-section-title">Self Service</div>
+                    <a href="/my-records" class="nav-link {% if request.url.path == '/my-records' %}active{% endif %}">
+                        <span class="icon">🎓</span>
+                        Student Portal
+                    </a>
+                    <a href="/teacher-portal"
+                        class="nav-link {% if request.url.path == '/teacher-portal' %}active{% endif %}">
+                        <span class="icon">👤</span>
+                        Teacher Portal
+                    </a>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="/static/js/app.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

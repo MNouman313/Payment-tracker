@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-subtitle">Overview of your institute's payments and statistics</p>
+    </div>
+    <div style="display: flex; gap: 12px;">
+        <button class="btn btn-secondary" onclick="loadDashboard()">
+            🔄 Refresh
+        </button>
+        <a href="/payments" class="btn btn-primary">
+            ➕ New Payment
+        </a>
+    </div>
+</div>
+
+<!-- Stats Grid -->
+<div class="stats-grid" id="statsGrid">
+    <div class="stat-card primary animate-in">
+        <div class="stat-icon">👨‍🎓</div>
+        <div class="stat-value" id="totalStudents">-</div>
+        <div class="stat-label">Total Students</div>
+    </div>
+    <div class="stat-card success animate-in" style="animation-delay: 0.1s">
+        <div class="stat-icon">👨‍🏫</div>
+        <div class="stat-value" id="totalTeachers">-</div>
+        <div class="stat-label">Total Teachers</div>
+    </div>
+    <div class="stat-card warning animate-in" style="animation-delay: 0.2s">
+        <div class="stat-icon">💰</div>
+        <div class="stat-value" id="todayAmount">-</div>
+        <div class="stat-label">Today's Collection</div>
+    </div>
+    <div class="stat-card danger animate-in" style="animation-delay: 0.3s">
+        <div class="stat-icon">📋</div>
+        <div class="stat-value" id="pendingAmount">-</div>
+        <div class="stat-label">Pending Amount</div>
+    </div>
+</div>
+
+<div class="grid grid-2">
+    <!-- Recent Payments -->
+    <div class="card animate-in" style="animation-delay: 0.4s">
+        <div class="card-header">
+            <h2 class="card-title">Recent Payments</h2>
+            <a href="/payments" class="btn btn-sm btn-secondary">View All</a>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Receipt</th>
+                        <th>Student</th>
+                        <th>Amount</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="recentPayments">
+                    <tr>
+                        <td colspan="4" style="text-align: center; padding: 24px;">
+                            <div class="spinner" style="margin: 0 auto;"></div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Teacher Collections -->
+    <div class="card animate-in" style="animation-delay: 0.5s">
+        <div class="card-header">
+            <h2 class="card-title">Teacher Collections</h2>
+            <a href="/reports" class="btn btn-sm btn-secondary">View Report</a>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Teacher</th>
+                        <th>Collected</th>
+                        <th>Payments</th>
+                    </tr>
+                </thead>
+                <tbody id="teacherCollections">
+                    <tr>
+                        <td colspan="3" style="text-align: center; padding: 24px;">
+                            <div class="spinner" style="margin: 0 auto;"></div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Class Summary -->
+<div class="card animate-in" style="margin-top: 24px; animation-delay: 0.6s">
+    <div class="card-header">
+        <h2 class="card-title">Class Summary</h2>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Class</th>
+                    <th>Students</th>
+                    <th>Subjects</th>
+                    <th>Expected</th>
+                    <th>Collected</th>
+                    <th>Pending</th>
+                </tr>
+            </thead>
+            <tbody id="classSummary">
+                <tr>
+                    <td colspan="6" style="text-align: center; padding: 24px;">
+                        <div class="spinner" style="margin: 0 auto;"></div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', loadDashboard);
+
+    async function loadDashboard() {
+        try {
+            // Load stats
+            const statsResponse = await fetch('/api/dashboard/stats');
+            const stats = await statsResponse.json();
+
+            document.getElementById('totalStudents').textContent = stats.total_students;
+            document.getElementById('totalTeachers').textContent = stats.total_teachers;
+            document.getElementById('todayAmount').textContent = 'PKR ' + formatNumber(stats.total_amount_today);
+            document.getElementById('pendingAmount').textContent = 'PKR ' + formatNumber(stats.pending_amount);
+
+            // Recent payments
+            const recentHtml = stats.recent_payments.length > 0
+                ? stats.recent_payments.map(p => `
+                <tr>
+                    <td><a href="/receipts/${p.receipt_no}" class="badge badge-primary">${p.receipt_no}</a></td>
+                    <td>${p.student_name}</td>
+                    <td><strong>PKR ${formatNumber(p.amount)}</strong></td>
+                    <td>${formatDate(p.payment_date)}</td>
+                </tr>
+            `).join('')
+                : '<tr><td colspan="4" class="empty-state"><p>No recent payments</p></td></tr>';
+            document.getElementById('recentPayments').innerHTML = recentHtml;
+
+            // Teacher collections
+            const collectionsResponse = await fetch('/api/dashboard/teacher-collections');
+            const collections = await collectionsResponse.json();
+
+            const collectionsHtml = collections.length > 0
+                ? collections.map(t => `
+                <tr>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            ${t.teacher_photo
+                        ? `<img src="${t.teacher_photo}" class="avatar" alt="${t.teacher_name}">`
+                        : `<div class="avatar-placeholder">${t.teacher_name.charAt(0)}</div>`
+                    }
+                            ${t.teacher_name}
+                        </div>
+                    </td>
+                    <td><strong>PKR ${formatNumber(t.total_collected)}</strong></td>
+                    <td><span class="badge badge-success">${t.payment_count}</span></td>
+                </tr>
+            `).join('')
+                : '<tr><td colspan="3" class="empty-state"><p>No teachers yet</p></td></tr>';
+            document.getElementById('teacherCollections').innerHTML = collectionsHtml;
+
+            // Class summary
+            const summaryResponse = await fetch('/api/dashboard/class-summary');
+            const summary = await summaryResponse.json();
+
+            const summaryHtml = summary.map(c => `
+            <tr>
+                <td><span class="badge badge-primary">${c.class_name}</span></td>
+                <td>${c.student_count}</td>
+                <td>${c.subject_count}</td>
+                <td>PKR ${formatNumber(c.expected_amount)}</td>
+                <td><span style="color: var(--secondary);">PKR ${formatNumber(c.collected_amount)}</span></td>
+                <td><span style="color: var(--danger);">PKR ${formatNumber(c.pending_amount)}</span></td>
+            </tr>
+        `).join('');
+            document.getElementById('classSummary').innerHTML = summaryHtml;
+
+        } catch (error) {
+            console.error('Error loading dashboard:', error);
+            showToast('Failed to load dashboard data', 'error');
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block title %}Sessions - Quaid Academy{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Sessions</h1>
+        <p class="page-subtitle">Manage academic sessions (Regular, MDCAT)</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('addSession')">
+        ➕ Add Session
+    </button>
+</div>
+
+<!-- Sessions Table -->
+<div class="card">
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Session Name</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Students</th>
+                    <th>Total Collected</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="sessionsTable">
+                <tr>
+                    <td colspan="6" style="text-align: center; padding: 24px;">
+                        <div class="spinner" style="margin: 0 auto;"></div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Session Modal -->
+<div class="modal-overlay" id="addSessionModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">Add Session</h3>
+            <button class="modal-close" onclick="closeModal('addSession')">&times;</button>
+        </div>
+        <form id="sessionForm" onsubmit="saveSession(event)">
+            <div class="modal-body">
+                <input type="hidden" id="sessionId">
+                <div class="form-group">
+                    <label class="form-label">Session Name *</label>
+                    <input type="text" class="form-control" id="sessionName" required
+                        placeholder="e.g., 2024-25 or MDCAT-2024">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Session Type *</label>
+                    <select class="form-control" id="sessionType" required>
+                        <option value="">Select Type</option>
+                        <option value="Regular">Regular (9th-12th)</option>
+                        <option value="MDCAT">MDCAT</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Active</label>
+                    <select class="form-control" id="sessionActive">
+                        <option value="true">Yes</option>
+                        <option value="false">No</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addSession')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Session</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let sessions = [];
+    let sessionSummary = {};
+
+    document.addEventListener('DOMContentLoaded', loadSessions);
+
+    async function loadSessions() {
+        try {
+            const [sessionsRes, summaryRes] = await Promise.all([
+                fetch('/api/sessions/'),
+                fetch('/api/dashboard/session-summary')
+            ]);
+
+            sessions = await sessionsRes.json();
+            const summaries = await summaryRes.json();
+
+            summaries.forEach(s => {
+                sessionSummary[s.session_id] = s;
+            });
+
+            renderSessions(sessions);
+        } catch (error) {
+            console.error('Error loading sessions:', error);
+            showToast('Failed to load sessions', 'error');
+        }
+    }
+
+    function renderSessions(data) {
+        const tbody = document.getElementById('sessionsTable');
+
+        if (data.length === 0) {
+            tbody.innerHTML = `
+            <tr>
+                <td colspan="6">
+                    <div class="empty-state">
+                        <div class="icon">📅</div>
+                        <h3>No Sessions Found</h3>
+                        <p>Create your first academic session</p>
+                        <button class="btn btn-primary" onclick="openModal('addSession')">Add Session</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+            return;
+        }
+
+        tbody.innerHTML = data.map(s => {
+            const summary = sessionSummary[s.id] || { student_count: 0, total_collected: 0 };
+            return `
+            <tr>
+                <td><strong>${s.name}</strong></td>
+                <td><span class="badge ${s.session_type === 'MDCAT' ? 'badge-accent' : 'badge-primary'}">${s.session_type}</span></td>
+                <td><span class="badge ${s.is_active ? 'badge-success' : 'badge-secondary'}">${s.is_active ? 'Active' : 'Inactive'}</span></td>
+                <td>${summary.student_count}</td>
+                <td><strong style="color: var(--secondary);">PKR ${formatNumber(summary.total_collected)}</strong></td>
+                <td>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn btn-sm btn-secondary" onclick="editSession(${s.id})">✏️</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteSession(${s.id})">🗑️</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+        }).join('');
+    }
+
+    function openModal(type) {
+        document.getElementById(`${type}Modal`).classList.add('active');
+    }
+
+    function closeModal(type) {
+        document.getElementById(`${type}Modal`).classList.remove('active');
+        document.getElementById('sessionForm').reset();
+        document.getElementById('sessionId').value = '';
+        document.getElementById('modalTitle').textContent = 'Add Session';
+    }
+
+    function editSession(id) {
+        const session = sessions.find(s => s.id === id);
+        if (!session) return;
+
+        document.getElementById('modalTitle').textContent = 'Edit Session';
+        document.getElementById('sessionId').value = session.id;
+        document.getElementById('sessionName').value = session.name;
+        document.getElementById('sessionType').value = session.session_type;
+        document.getElementById('sessionActive').value = session.is_active ? 'true' : 'false';
+
+        openModal('addSession');
+    }
+
+    async function saveSession(event) {
+        event.preventDefault();
+
+        const id = document.getElementById('sessionId').value;
+        const data = {
+            name: document.getElementById('sessionName').value,
+            session_type: document.getElementById('sessionType').value,
+            is_active: document.getElementById('sessionActive').value === 'true'
+        };
+
+        try {
+            const url = id ? `/api/sessions/${id}` : '/api/sessions/';
+            const method = id ? 'PUT' : 'POST';
+
+            const response = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) throw new Error('Failed to save');
+
+            showToast(id ? 'Session updated' : 'Session created', 'success');
+            closeModal('addSession');
+            loadSessions();
+        } catch (error) {
+            showToast('Failed to save session', 'error');
+        }
+    }
+
+    async function deleteSession(id) {
+        if (!confirm('Delete this session?')) return;
+
+        try {
+            await fetch(`/api/sessions/${id}`, { method: 'DELETE' });
+            showToast('Session deleted', 'success');
+            loadSessions();
+        } catch (error) {
+            showToast('Failed to delete', 'error');
+        }
+    }
+</script>
+{% endblock %}

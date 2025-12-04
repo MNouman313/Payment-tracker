@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block title %}Receipt {{ receipt_no }} - Quaid Academy{% endblock %}
+
+{% block head %}
+<style>
+    @media print {
+
+        .sidebar,
+        .page-header,
+        .toast-container {
+            display: none !important;
+        }
+
+        .main-content {
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .receipt-container {
+            padding: 0 !important;
+        }
+
+        .receipt {
+            box-shadow: none !important;
+            max-width: 100% !important;
+            background: white !important;
+        }
+
+        .receipt * {
+            color: black !important;
+        }
+
+        body {
+            background: white !important;
+        }
+
+        .app-container {
+            display: block !important;
+        }
+    }
+
+    .receipt-compact {
+        padding: 20px 24px;
+        max-width: 400px;
+        font-size: 0.9rem;
+    }
+
+    .receipt-compact .receipt-header {
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+    }
+
+    .receipt-compact .receipt-logo {
+        font-size: 1.4rem;
+        margin-bottom: 4px;
+    }
+
+    .receipt-compact .receipt-info {
+        margin-bottom: 12px;
+    }
+
+    .receipt-compact .receipt-info-item {
+        padding: 6px 0;
+    }
+
+    .receipt-compact .receipt-amount {
+        padding: 12px;
+        margin: 12px 0;
+    }
+
+    .receipt-compact .receipt-footer {
+        padding-top: 12px;
+        font-size: 0.8rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header no-print">
+    <div>
+        <h1 class="page-title">Payment Receipt</h1>
+        <p class="page-subtitle">Receipt No: {{ receipt_no }}</p>
+    </div>
+    <div style="display: flex; gap: 12px;">
+        <button class="btn btn-secondary" onclick="printReceipt()">🖨️ Print</button>
+        <a href="#" id="downloadBtn" class="btn btn-primary">📄 Download</a>
+    </div>
+</div>
+
+<div class="receipt-container">
+    <div class="receipt receipt-compact" id="receipt">
+        <div class="receipt-header">
+            <img src="/static/logo.jpeg" alt="Quaid Academy"
+                style="width: 50px; height: 50px; border-radius: 8px; object-fit: cover;">
+            <div class="receipt-logo">Quaid Academy</div>
+            <div style="font-size: 0.8rem; color: #718096;">Peshawar</div>
+        </div>
+
+        <div
+            style="display: flex; justify-content: space-between; margin-bottom: 12px; padding: 8px; background: #f7fafc; border-radius: 6px;">
+            <div>
+                <div style="font-size: 0.75rem; color: #718096;">Receipt No</div>
+                <div style="font-weight: 600;" id="receiptNo">-</div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 0.75rem; color: #718096;">Date</div>
+                <div style="font-weight: 600;" id="receiptDate">-</div>
+            </div>
+        </div>
+
+        <div class="receipt-info">
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">Student</span>
+                <span class="receipt-info-value" id="studentName">-</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">Contact</span>
+                <span class="receipt-info-value" id="studentContact">-</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">Subject</span>
+                <span class="receipt-info-value"><span id="subjectName">-</span> (<span id="className">-</span>)</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">Teacher</span>
+                <span class="receipt-info-value" id="teacherName">-</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">Method</span>
+                <span class="receipt-info-value" id="paymentMethod">-</span>
+            </div>
+        </div>
+
+        <div class="receipt-amount">
+            <div class="receipt-amount-label">Amount Paid</div>
+            <div class="receipt-amount-value" id="amount">PKR 0</div>
+        </div>
+
+        <div style="font-size: 0.8rem; margin-bottom: 12px;">
+            <span style="color: #718096;">Received By:</span> <span id="receivedBy">-</span>
+        </div>
+
+        <div class="receipt-footer" style="border-top: 1px dashed #e2e8f0;">
+            <p><strong>Quaid Academy, Peshawar</strong></p>
+            <div style="margin: 8px 0; padding: 8px; background: #f7fafc; border-radius: 6px; text-align: left;">
+                <div style="font-weight: 600; margin-bottom: 4px;">📞 Contact & Payment Accounts:</div>
+                <div>📱 Contact: 0300-1234567, 0321-7654321</div>
+                <div>💚 JazzCash: 0300-1234567</div>
+                <div>📱 EasyPaisa: 0345-1234567</div>
+            </div>
+            <p style="font-size: 0.75rem; color: #a0aec0;">Computer-generated receipt • Thank you!</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', loadReceipt);
+
+    function printReceipt() {
+        window.print();
+    }
+
+    async function loadReceipt() {
+        const receiptNo = '{{ receipt_no }}';
+
+        try {
+            const response = await fetch(`/api/payments/receipt/${receiptNo}`);
+            if (!response.ok) throw new Error('Receipt not found');
+
+            const payment = await response.json();
+
+            document.getElementById('receiptNo').textContent = payment.receipt_no;
+            document.getElementById('receiptDate').textContent = formatDate(payment.payment_date);
+            document.getElementById('studentName').textContent = payment.student_name;
+            document.getElementById('studentContact').textContent = payment.student_contact;
+            document.getElementById('subjectName').textContent = payment.subject_name;
+            document.getElementById('className').textContent = payment.class_name;
+            document.getElementById('paymentMethod').textContent = payment.payment_method;
+            document.getElementById('amount').textContent = 'PKR ' + formatNumber(payment.amount);
+            document.getElementById('receivedBy').textContent = payment.received_by;
+            document.getElementById('teacherName').textContent = payment.teacher_name;
+
+            // Set download link
+            document.getElementById('downloadBtn').href = `/api/payments/${payment.id}/pdf`;
+
+        } catch (error) {
+            console.error('Error loading receipt:', error);
+            document.getElementById('receipt').innerHTML = `
+            <div style="text-align: center; padding: 32px;">
+                <div style="font-size: 3rem;">❌</div>
+                <h3 style="margin: 12px 0;">Receipt Not Found</h3>
+                <a href="/payments" class="btn btn-primary">Go to Payments</a>
+            </div>
+        `;
+        }
+    }
+</script>
+{% endblock %}
